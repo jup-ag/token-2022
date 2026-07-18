@@ -18,7 +18,6 @@ use {
     },
     solana_account_info::{next_account_info, AccountInfo},
     solana_address::Address,
-    solana_clock::Clock,
     solana_cpi::{invoke, invoke_signed, set_return_data},
     solana_msg::msg,
     solana_program_error::{ProgramError, ProgramResult},
@@ -26,7 +25,7 @@ use {
     solana_rent::Rent,
     solana_sdk_ids::system_program,
     solana_system_interface::instruction as system_instruction,
-    solana_sysvar::{Sysvar, SysvarSerialize},
+    solana_sysvar::SysvarSerialize,
     solana_zero_copy::unaligned::U64,
     spl_token_2022_interface::{
         check_program_account,
@@ -114,7 +113,7 @@ impl Processor {
         let rent = if rent_sysvar_account {
             Rent::from_account_info(next_account_info(account_info_iter)?)?
         } else {
-            Rent::get()?
+            crate::get_rent()?
         };
 
         if !rent.is_exempt(mint_info.lamports(), mint_data_len) {
@@ -187,7 +186,7 @@ impl Processor {
         let rent = if rent_sysvar_account {
             Rent::from_account_info(next_account_info(account_info_iter)?)?
         } else {
-            Rent::get()?
+            crate::get_rent()?
         };
 
         let mut account_data = new_account_info.data.borrow_mut();
@@ -288,7 +287,7 @@ impl Processor {
         let rent = if rent_sysvar_account {
             Rent::from_account_info(next_account_info(account_info_iter)?)?
         } else {
-            Rent::get()?
+            crate::get_rent()?
         };
 
         let mut multisig_data = multisig_info.data.borrow_mut();
@@ -392,7 +391,7 @@ impl Processor {
                 let fee = if let Ok(transfer_fee_config) = mint.get_extension::<TransferFeeConfig>()
                 {
                     transfer_fee_config
-                        .calculate_epoch_fee(Clock::get()?.epoch, amount)
+                        .calculate_epoch_fee(crate::get_clock()?.epoch, amount)
                         .ok_or(TokenError::Overflow)?
                 } else {
                     0
@@ -1462,7 +1461,7 @@ impl Processor {
             let rent = Rent::from_account_info(rent_sysvar_info)?;
             rent.minimum_balance(native_account_info.data_len())
         } else {
-            Rent::get()?.minimum_balance(native_account_info.data_len())
+            crate::get_rent()?.minimum_balance(native_account_info.data_len())
         };
 
         let mut native_account_data = native_account_info.data.borrow_mut();
@@ -1553,12 +1552,12 @@ impl Processor {
         let mint = PodStateWithExtensions::<PodMint>::unpack(&mint_data)
             .map_err(|_| Into::<ProgramError>::into(TokenError::InvalidMint))?;
         let ui_amount = if let Ok(extension) = mint.get_extension::<InterestBearingConfig>() {
-            let unix_timestamp = Clock::get()?.unix_timestamp;
+            let unix_timestamp = crate::get_clock()?.unix_timestamp;
             extension
                 .amount_to_ui_amount(amount, mint.base.decimals, unix_timestamp)
                 .ok_or(ProgramError::InvalidArgument)?
         } else if let Ok(extension) = mint.get_extension::<ScaledUiAmountConfig>() {
-            let unix_timestamp = Clock::get()?.unix_timestamp;
+            let unix_timestamp = crate::get_clock()?.unix_timestamp;
             extension
                 .amount_to_ui_amount(amount, mint.base.decimals, unix_timestamp)
                 .ok_or(ProgramError::InvalidArgument)?
@@ -1581,10 +1580,10 @@ impl Processor {
         let mint = PodStateWithExtensions::<PodMint>::unpack(&mint_data)
             .map_err(|_| Into::<ProgramError>::into(TokenError::InvalidMint))?;
         let amount = if let Ok(extension) = mint.get_extension::<InterestBearingConfig>() {
-            let unix_timestamp = Clock::get()?.unix_timestamp;
+            let unix_timestamp = crate::get_clock()?.unix_timestamp;
             extension.try_ui_amount_into_amount(ui_amount, mint.base.decimals, unix_timestamp)?
         } else if let Ok(extension) = mint.get_extension::<ScaledUiAmountConfig>() {
-            let unix_timestamp = Clock::get()?.unix_timestamp;
+            let unix_timestamp = crate::get_clock()?.unix_timestamp;
             extension.try_ui_amount_into_amount(ui_amount, mint.base.decimals, unix_timestamp)?
         } else {
             crate::try_ui_amount_into_amount(ui_amount.to_string(), mint.base.decimals)?
@@ -1605,7 +1604,7 @@ impl Processor {
             return Err(TokenError::InvalidMint.into());
         }
 
-        let rent = Rent::get()?;
+        let rent = crate::get_rent()?;
         let new_minimum_balance = rent.minimum_balance(Mint::get_packed_len());
         let lamports_diff = new_minimum_balance.saturating_sub(native_mint_info.lamports());
         invoke(
@@ -1747,7 +1746,7 @@ impl Processor {
             return Err(TokenError::InvalidState.into());
         }
 
-        let source_rent_exempt_reserve = Rent::get()?.minimum_balance(source_info.data_len());
+        let source_rent_exempt_reserve = crate::get_rent()?.minimum_balance(source_info.data_len());
 
         let transfer_amount = source_info
             .lamports()
@@ -2329,6 +2328,7 @@ mod tests {
         solana_clock::Clock,
         solana_instruction::{AccountMeta, Instruction},
         solana_program_option::COption,
+        solana_rent::Rent,
         solana_sdk_ids::sysvar::rent,
         spl_token_2022_interface::{
             extension::{
@@ -2435,7 +2435,7 @@ mod tests {
     }
 
     fn rent_sysvar() -> SolanaAccount {
-        create_account_for_test(&Rent::default())
+        create_account_for_test(&solana_rent_v3::Rent::default())
     }
 
     fn mint_minimum_balance() -> u64 {

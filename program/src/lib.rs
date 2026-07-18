@@ -25,11 +25,35 @@ mod entrypoint;
 pub use spl_token_2022_interface::{check_id, check_program_account, id, ID};
 use {
     solana_address::Address,
+    solana_clock::Clock,
     solana_program_error::{ProgramError, ProgramResult},
+    solana_rent::Rent,
     solana_sdk_ids::system_program,
     solana_zk_sdk_pod::encryption::elgamal::PodElGamalCiphertext,
     spl_token_2022_interface::error::TokenError,
 };
+
+pub(crate) fn get_clock() -> Result<Clock, ProgramError> {
+    #[cfg(any(test, feature = "test-sysvar-stubs"))]
+    return Ok(Clock::default());
+
+    #[cfg(not(any(test, feature = "test-sysvar-stubs")))]
+    {
+        use solana_sysvar::Sysvar;
+        Clock::get()
+    }
+}
+
+pub(crate) fn get_rent() -> Result<Rent, ProgramError> {
+    #[cfg(any(test, feature = "test-sysvar-stubs"))]
+    return Ok(Rent::default());
+
+    #[cfg(not(any(test, feature = "test-sysvar-stubs")))]
+    {
+        use solana_sysvar::Sysvar;
+        Rent::get()
+    }
+}
 
 /// Convert the UI representation of a token amount (using the decimals field
 /// defined in its mint) to the raw amount

@@ -2,11 +2,9 @@ use {
     crate::processor::{Processor, TransferInstruction},
     solana_account_info::{next_account_info, AccountInfo},
     solana_address::Address,
-    solana_clock::Clock,
     solana_msg::msg,
     solana_program_error::{ProgramError, ProgramResult},
     solana_program_option::COption,
-    solana_sysvar::Sysvar,
     spl_token_2022_interface::{
         check_program_account,
         error::TokenError,
@@ -49,7 +47,7 @@ fn process_initialize_transfer_fee_config(
     }
     // To be safe, set newer and older transfer fees to the same thing on init,
     // but only newer will actually be used
-    let epoch = Clock::get()?.epoch;
+    let epoch = crate::get_clock()?.epoch;
     let transfer_fee = TransferFee {
         epoch: epoch.into(),
         transfer_fee_basis_points: transfer_fee_basis_points.into(),
@@ -98,7 +96,7 @@ fn process_set_transfer_fee(
     //   transfer fee
     // * newer transfer fee epoch >= next epoch: it was never used, so just
     //   overwrite next transfer fee
-    let epoch = Clock::get()?.epoch;
+    let epoch = crate::get_clock()?.epoch;
     if u64::from(extension.newer_transfer_fee.epoch) <= epoch {
         extension.older_transfer_fee = extension.newer_transfer_fee;
     }

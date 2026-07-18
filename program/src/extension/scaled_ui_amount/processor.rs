@@ -2,11 +2,9 @@ use {
     crate::processor::Processor,
     solana_account_info::{next_account_info, AccountInfo},
     solana_address::Address,
-    solana_clock::Clock,
     solana_msg::msg,
     solana_nullable::MaybeNull,
     solana_program_error::ProgramResult,
-    solana_sysvar::Sysvar,
     spl_token_2022_interface::{
         check_program_account,
         error::TokenError,
@@ -83,7 +81,7 @@ fn process_update_multiplier(
     )?;
 
     try_validate_multiplier(new_multiplier)?;
-    let clock = Clock::get()?;
+    let clock = crate::get_clock()?;
 
     // if the current new multiplier's timestamp has passed, set it as the old
     if clock.unix_timestamp >= i64::from(extension.new_multiplier_effective_timestamp) {

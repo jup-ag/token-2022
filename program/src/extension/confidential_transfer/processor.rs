@@ -19,14 +19,11 @@ use {
     bytemuck::Zeroable,
     solana_account_info::{next_account_info, AccountInfo},
     solana_address::Address,
-    solana_clock::Clock,
     solana_cpi::invoke,
     solana_msg::msg,
     solana_nullable::MaybeNull,
     solana_program_error::{ProgramError, ProgramResult},
-    solana_rent::Rent,
     solana_system_interface::instruction as system_instruction,
-    solana_sysvar::Sysvar,
     solana_zero_copy::unaligned::{Bool, U64},
     solana_zk_elgamal_proof_interface::proof_data::{
         PubkeyValidityProofContext, ZeroCiphertextProofContext,
@@ -194,7 +191,7 @@ fn reallocate_for_configure_account_with_registry<'a>(
     token_account_info.resize(needed_account_len)?;
 
     // if additional lamports needed to remain rent-exempt, transfer them
-    let rent = Rent::get()?;
+    let rent = crate::get_rent()?;
     let new_rent_exempt_reserve = rent.minimum_balance(needed_account_len);
 
     let current_lamport_reserve = token_account_info.lamports();
@@ -720,7 +717,7 @@ fn process_transfer(
     } else {
         // Transfer fee is required.
         let transfer_fee_config = mint.get_extension::<TransferFeeConfig>()?;
-        let fee_parameters = transfer_fee_config.get_epoch_fee(Clock::get()?.epoch);
+        let fee_parameters = transfer_fee_config.get_epoch_fee(crate::get_clock()?.epoch);
 
         let fee_sigma_proof_instruction_offset =
             fee_sigma_proof_instruction_offset.ok_or(ProgramError::InvalidInstructionData)?;

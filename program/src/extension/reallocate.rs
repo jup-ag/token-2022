@@ -1,14 +1,12 @@
 use {
-    crate::processor::Processor,
+    crate::{get_rent, processor::Processor},
     solana_account_info::{next_account_info, AccountInfo},
     solana_address::Address,
     solana_cpi::invoke,
     solana_msg::msg,
     solana_program_error::ProgramResult,
     solana_program_option::COption,
-    solana_rent::Rent,
     solana_system_interface::instruction as system_instruction,
-    solana_sysvar::Sysvar,
     spl_token_2022_interface::{
         check_program_account,
         error::TokenError,
@@ -76,7 +74,7 @@ pub fn process_reallocate(
     token_account_info.resize(needed_account_len)?;
 
     // if additional lamports needed to remain rent-exempt, transfer them
-    let rent = Rent::get()?;
+    let rent = get_rent()?;
     let new_rent_exempt_reserve = rent.minimum_balance(needed_account_len);
 
     let current_lamport_reserve = token_account_info

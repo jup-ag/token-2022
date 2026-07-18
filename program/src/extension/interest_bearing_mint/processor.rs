@@ -2,11 +2,9 @@ use {
     crate::processor::Processor,
     solana_account_info::{next_account_info, AccountInfo},
     solana_address::Address,
-    solana_clock::Clock,
     solana_msg::msg,
     solana_nullable::MaybeNull,
     solana_program_error::ProgramResult,
-    solana_sysvar::Sysvar,
     spl_token_2022_interface::{
         check_program_account,
         error::TokenError,
@@ -35,7 +33,7 @@ fn process_initialize(
     let mut mint_data = mint_account_info.data.borrow_mut();
     let mut mint = PodStateWithExtensionsMut::<PodMint>::unpack_uninitialized(&mut mint_data)?;
 
-    let clock = Clock::get()?;
+    let clock = crate::get_clock()?;
     let extension = mint.init_extension::<InterestBearingConfig>(true)?;
     extension.rate_authority = *rate_authority;
     extension.initialization_timestamp = clock.unix_timestamp.into();
@@ -72,7 +70,7 @@ fn process_update_rate(
         account_info_iter.as_slice(),
     )?;
 
-    let clock = Clock::get()?;
+    let clock = crate::get_clock()?;
     let new_average_rate = extension
         .time_weighted_average_rate(clock.unix_timestamp)
         .ok_or(TokenError::Overflow)?;
